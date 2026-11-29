@@ -13,14 +13,19 @@ sys.path.insert(0, str(ROOT))
 from openai import OpenAI
 from fasion.config import WORKFLOWS, configured_file, load_env
 from fasion.gpt import ask, image_input
+from fasion.locations import location_candidates
 from fasion.prompts import analysis_prompt
 from fasion.video import generate_clip, render
 
 
 # 씬 번호는 1부터 시작한다. 빈 목록은 기존 씬으로 자막과 영상을 재합성한다.
 JOBS = [
-    # {"folder": r"C:\d\develop\auto_store_marketing\fasion\output\kr\2026-11-29\0800", "scenes": []},
-    {"folder": r"C:\d\develop\auto_store_marketing\fasion\output\kr\2026-11-30\1900", "scenes": [3]},
+    {"folder": r"C:\d\develop\auto_store_marketing\fasion\output\en\2026-12-01\1900", "scenes": [2,4]},
+    {"folder": r"C:\d\develop\auto_store_marketing\fasion\output\en\2026-11-04\0800", "scenes": [1]},
+    {"folder": r"C:\d\develop\auto_store_marketing\fasion\output\en\2026-11-04\1900", "scenes": [1]},
+    {"folder": r"C:\d\develop\auto_store_marketing\fasion\output\vn\2026-12-03\0800", "scenes": [2,3]},
+    {"folder": r"C:\d\develop\auto_store_marketing\fasion\output\vn\2026-12-07\0800", "scenes": [3]},
+    {"folder": r"C:\d\develop\auto_store_marketing\fasion\output\vn\2026-12-08\1900", "scenes": [4]},
 ]
 
 
@@ -117,7 +122,7 @@ def regenerate(job_config):
             reference = folder / reference
         reference = required_file(reference, f"씬 {index + 1} 옷 사진")
         print(f"씬 {index + 1} GPT 사진 분석 및 배경·동작 생성 중...", flush=True)
-        context = {"product_name": product.get("name", ""), "seconds": seconds}
+        context = {"product_name": product.get("name", ""), "seconds": seconds, "location_candidates": location_candidates()}
         stage = f"01_gpt_analysis_regen_{stamp}_{index + 1:03d}"
         result = ask(client, [{"type": "input_text", "text": analysis_prompt() + "\n" + json.dumps(context, ensure_ascii=False)}, image_input(reference)], staging, stage)
         if result.get("usable") is not True:
@@ -128,7 +133,7 @@ def regenerate(job_config):
         if (not isinstance(background, str) or not background.strip() or len(background) > 300 or any(c in background for c in "<>{}")
                 or not isinstance(action, str) or not action.strip() or len(action) > 300 or any(c in action for c in "<>{}")
                 or not isinstance(accessories, str) or len(accessories) > 300 or any(c in accessories for c in "<>{}")
-                or not isinstance(garment, str) or not garment.strip() or len(garment) > 300 or any(c in garment for c in "<>{}")
+                or not isinstance(garment, str) or not garment.strip() or len(garment) > 600 or any(c in garment for c in "<>{}")
                 or not isinstance(outfit, str) or not outfit.strip() or len(outfit) > 300 or any(c in outfit for c in "<>{}")):
             raise ValueError(f"씬 {index + 1}의 GPT 배경·동작 정보가 올바르지 않습니다: {reference}")
         use_runway = bool(re.search(r"\b(?:indoor|interior)\b", background, re.IGNORECASE)
@@ -170,6 +175,7 @@ def regenerate(job_config):
         temporary.replace(target)
     shutil.rmtree(staging)
     print(f"완료: {folder / '07_final.mp4'} | 원본 백업: {backup}", flush=True)
+    return folder
 
 
 def main():
@@ -180,13 +186,19 @@ def main():
     if len(set(folders)) != len(folders):
         raise ValueError("같은 결과 폴더를 JOBS에 중복 등록할 수 없습니다")
     failures = []
+    completed = []
     for index, job in enumerate(JOBS, 1):
         print(f"작업 {index}/{len(JOBS)}", flush=True)
         try:
-            regenerate(job)
+            completed.append(regenerate(job))
         except Exception as exc:
             failures.append(f"{job.get('folder')}: {exc}")
             print(f"재생성 실패: {exc}", flush=True)
+    print("\n=== 씬 재생성 처리 결과 ===", flush=True)
+    for item in completed:
+        print(f"완료 폴더: {item}", flush=True)
+    for failure in failures:
+        print(f"실패: {failure}", flush=True)
     if failures:
         raise RuntimeError("일부 작업 실패: " + "; ".join(failures))
     print("모든 재생성 작업이 완료됐습니다.", flush=True)

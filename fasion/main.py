@@ -34,6 +34,7 @@ def main():
     category_setting = os.environ.get("FASION_CATEGORY", "random").strip()
     client = OpenAI()
     errors = []
+    completed = []
     for country, settings in locales:
         try:
             face = configured_file(f"FASION_FACE_{country.upper()}")
@@ -54,10 +55,15 @@ def main():
                 print(f"{country} 영상 생성 시작: 공개 예정 {slot:%Y-%m-%d %H:%M}", flush=True)
                 bgm = random.choice(bgm_files)
                 print(f"배경 음악 선택: {bgm.name}", flush=True)
-                generate_one(client, categories, slot, face, stage, bgm, count, seconds, workflow_name, country, settings)
+                completed.append(generate_one(client, categories, slot, face, stage, bgm, count, seconds, workflow_name, country, settings))
         except Exception as exc:
             errors.append(f"{country}: {exc}")
             print(f"언어별 영상 생성 실패: {country} ({exc})", flush=True)
+    print("\n=== 영상 생성 처리 결과 ===", flush=True)
+    for item in completed:
+        print(f"완료 폴더: {item}", flush=True)
+    for error in errors:
+        print(f"실패: {error}", flush=True)
     if errors:
         raise RuntimeError("일부 언어 영상 생성 실패: " + "; ".join(errors))
 
@@ -104,6 +110,7 @@ def generate_one(client, categories, slot, face, stage, bgm, count, seconds, wor
     job = destination
     save_history(history, brand, category.name, products, job, country)
     print(f"영상 생성 완료: {job / '07_final.mp4'}", flush=True)
+    return job
 
 
 if __name__ == "__main__":

@@ -12,6 +12,7 @@ from pathlib import Path
 
 from fasion.config import DATA, HISTORY, OUTPUT, ROOT
 from fasion.gpt import ask, image_input
+from fasion.locations import location_candidates
 from fasion.prompts import analysis_prompt
 
 def prepare_clothing_image(path, job):
@@ -146,7 +147,7 @@ def select_products(client, category, count, history, job, country, seconds):
         reference = prepare_clothing_image(path, job)
         (job / f"01_gpt_analysis_{attempts:03d}_product.json").write_text(
             json.dumps({"name": item.get("name", ""), "image": str(path)}, ensure_ascii=False, indent=2), encoding="utf-8")
-        context = {"product_name": item.get("name", ""), "seconds": seconds}
+        context = {"product_name": item.get("name", ""), "seconds": seconds, "location_candidates": location_candidates()}
         result = ask(client, [{"type": "input_text", "text": analysis_prompt() + "\n" + json.dumps(context, ensure_ascii=False)}, image_input(reference)], job, f"01_gpt_analysis_{attempts:03d}")
         if not isinstance(result.get("usable"), bool):
             raise ValueError(f"GPT 사진 분석 결과에 사용 여부가 없습니다: {path.name}")
@@ -158,7 +159,7 @@ def select_products(client, category, count, history, job, country, seconds):
                     or not isinstance(action, str) or not action.strip()
                     or len(action) > 300 or any(c in action for c in "<>{}")
                     or not isinstance(accessories, str) or len(accessories) > 300 or any(c in accessories for c in "<>{}")
-                    or not isinstance(garment, str) or not garment.strip() or len(garment) > 300 or any(c in garment for c in "<>{}")
+                    or not isinstance(garment, str) or not garment.strip() or len(garment) > 600 or any(c in garment for c in "<>{}")
                     or not isinstance(outfit, str) or not outfit.strip() or len(outfit) > 300 or any(c in outfit for c in "<>{}")):
                 raise ValueError(f"GPT 장면 연출 정보가 올바르지 않습니다: {path.name}")
             use_runway = bool(re.search(r"\b(?:indoor|interior)\b", background, re.IGNORECASE)
