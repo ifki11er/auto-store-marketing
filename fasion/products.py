@@ -160,7 +160,7 @@ def select_products(client, category, count, history, job, country, seconds):
                     or len(action) > 300 or any(c in action for c in "<>{}")
                     or not isinstance(accessories, str) or len(accessories) > 300 or any(c in accessories for c in "<>{}")
                     or not isinstance(garment, str) or not garment.strip() or len(garment) > 600 or any(c in garment for c in "<>{}")
-                    or not isinstance(outfit, str) or not outfit.strip() or len(outfit) > 300 or any(c in outfit for c in "<>{}")):
+                    or not isinstance(outfit, str) or not outfit.strip() or len(outfit) > 400 or any(c in outfit for c in "<>{}")):
                 raise ValueError(f"GPT 장면 연출 정보가 올바르지 않습니다: {path.name}")
             use_runway = bool(re.search(r"\b(?:indoor|interior)\b", background, re.IGNORECASE)
                               and re.search(r"\b(?:runway|catwalk)\b", background, re.IGNORECASE))

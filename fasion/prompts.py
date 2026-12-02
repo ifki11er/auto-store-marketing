@@ -1,5 +1,6 @@
 """패션 영상의 GPT 프롬프트를 불러온다."""
 import json
+import re
 from pathlib import Path
 from datetime import datetime, timedelta, timezone
 
@@ -18,11 +19,17 @@ def analysis_prompt():
 
 def minimax_prompt(scene, seconds, face_image):
     indoor = scene["use_runway_reference"]
+    def without_navel_sentences(value):
+        return " ".join(part for part in re.split(r"(?<=[.!?])\s+", value)
+                        if not re.search(r"\b(?:navel|belly[ -]?button|midriff)\b", part, re.IGNORECASE))
+
+    garment = without_navel_sentences(scene.get("garment_description") or "")
+    outfit = without_navel_sentences(scene.get("outfit_description") or "")
     replacements = {
         "{{LOCATION}}": "the runway in <Picture 2>, " + scene["background"] if indoor else scene["background"],
         "{{GARMENT_PICTURE}}": "<Picture 3>" if indoor else "<Picture 2>",
-        "{{GARMENT_DESCRIPTION}}": scene.get("garment_description") or "the clothing shown in " + ("<Picture 3>" if indoor else "<Picture 2>"),
-        "{{OUTFIT_DESCRIPTION}}": f"The complete outfit is {scene['outfit_description']}." if scene.get("outfit_description") else "Complete any missing top or bottom with matching clothing.",
+        "{{GARMENT_DESCRIPTION}}": garment or "the clothing shown in " + ("<Picture 3>" if indoor else "<Picture 2>"),
+        "{{OUTFIT_DESCRIPTION}}": f"The complete outfit is {outfit}." if outfit else "Complete any missing top or bottom with matching clothing.",
         "{{LOCATION_RETENTION}}": "<Subject 3>: fully_preserved - preserve the runway shown in <Picture 2>." if indoor else "",
         "{{ACTION}}": scene["action"],
         "{{ACCESSORIES}}": f"Additional styling accessories: {scene['accessories']}." if scene.get("accessories") else "",
