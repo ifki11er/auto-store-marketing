@@ -4,6 +4,8 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+from googleapiclient.errors import HttpError
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from fasion.main import load_env
@@ -42,7 +44,18 @@ def main():
         immediate = slot <= now
         plan = {"유튜브_제목": data["youtube_title"], "유튜브_본문": data["description"], "유튜브_태그": data["tags"]}
         print(f"업로드: {job} ({'즉시 공개' if immediate else slot.isoformat()})", flush=True)
-        video_id = upload_video(auth_paths[data["country"]], video, plan, now if immediate else slot, immediate, None)
+        try:
+            video_id = upload_video(auth_paths[data["country"]], video, plan, now if immediate else slot, immediate, None)
+        except HttpError as exc:
+            try:
+                details = json.loads(exc.content).get("error", {}).get("errors", [])
+            except (ValueError, TypeError, AttributeError):
+                details = []
+            if any(isinstance(item, dict) and item.get("reason") == "uploadLimitExceeded" for item in details):
+                del log[key]
+                save(log)
+                print(f"유튜브 업로드 한도 초과: 업로드 이력을 지웠습니다. 나중에 다시 시도하세요: {job}", flush=True)
+            raise
         log[key].update({"status": "completed", "video_id": video_id})
         save(log)
         print(f"업로드 완료: {video_id}", flush=True)
