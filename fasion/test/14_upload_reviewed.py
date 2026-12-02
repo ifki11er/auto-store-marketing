@@ -35,8 +35,8 @@ def main():
     log = json.loads(LOG.read_text(encoding="utf-8")) if LOG.exists() else {}
     for job, video, data, slot in videos:
         key = job.relative_to(ROOT).as_posix()
-        if log.get(key, {}).get("status") in ("uploading", "completed"):
-            print(f"업로드 이력 확인 필요 또는 완료: {job}", flush=True)
+        if log.get(key, {}).get("status") == "completed":
+            print(f"업로드 완료 이력: {job}", flush=True)
             continue
         log[key] = {"status": "uploading", "scheduled": slot.isoformat()}
         save(log)
