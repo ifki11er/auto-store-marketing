@@ -33,6 +33,12 @@
 
 `09_youtube_popular.py`는 `.env`의 `YOUTUBE_API_KEY`로 YouTube Data API에서 조회수 순으로 짧은 영상을 검색합니다. 파일 상단에서 검색어, 후보 수, 최대 영상 길이와 게시일을 변경할 수 있으며, 제목·설명·조회수·영상 주소 등을 `test/results/09_youtube_popular.json`에 저장합니다. 영상 길이로 고른 후보이므로 쇼츠 여부는 직접 확인해야 하고, 영상 대본은 수집하지 않습니다.
 
+`10_youtube_template.py`는 `.env`의 `GEMINI_API_KEY`를 사용해 공개 유튜브 영상의 후킹, 대본, 영상과 자막 스타일을 분석하고 업종별로 재사용할 템플릿을 `test/results/youtube_templates/`에 JSON으로 저장합니다. 프로젝트 루트에서 `python test/10_youtube_template.py "유튜브_URL"`로 실행하거나 파일 상단의 `YOUTUBE_URL`을 설정해 VS Code에서 실행하세요. 모델은 `.env`의 `GEMINI_MODEL`로 설정하며 `--model`로 실행 시 덮어쓸 수 있습니다. 공개 영상만 지원하며 Gemini API 사용량 및 요금이 발생할 수 있습니다. 분석과 타임스탬프는 추정이므로 결과를 확인하세요.
+
+분석 JSON의 `source_analysis`에는 원본의 화면·대사·음성·BGM·효과음·자막·편집과 타임라인을 기록하며 관찰, 추정, 미확인을 구분합니다. `reusable_template`에는 원본 고유 정보와 예시 대본을 빼고 장면 구조, 연출, 적용 조건과 필요한 근거를 기록합니다. `limitations`에는 분석 한계를 기록합니다. 생성 결과가 지침을 따랐는지 직접 확인해야 하며, 이 스크립트는 템플릿을 기존 영상 제작 과정에 자동 적용하지 않습니다.
+
+파일 상단의 `CATEGORY`에 `식당`, `패션` 등 저장할 카테고리를 지정하세요. 결과는 `test/results/youtube_templates/<카테고리>/<유튜브 영상 ID>.json`에 저장합니다. 실행 인자 `--category 패션`으로도 지정할 수 있습니다. 같은 카테고리에 동일 영상 ID 파일이 있으면 분석하지 않고 덮어쓰지 않습니다.
+
 `11_minimax_voice_reference.py`는 사진과 참조 WAV를 MiniMax에 보내 나레이션 음색을 시험합니다. 파일 상단의 `REFERENCE_IMAGE`에 실제 사진 경로를 지정하고 `NARRATION`을 수정합니다. 참조 음성은 `.env`의 `MINIMAX_REFERENCE_VOICE`를 사용합니다. 결과 영상과 프롬프트, 워크플로는 `test/results/11_minimax_voice_reference/`에 저장됩니다. 전체 실행과 6번 테스트도 나레이션 영상에 같은 참조 WAV를 사용합니다. 발화 유형이 없는 기존 기획은 5번부터 다시 생성해야 합니다.
 
 `12_all_formats.py`는 파일 상단의 `PLACE_ID` 가게를 공통으로 수집·분석한 뒤 포맷별로 기획합니다. 기본 설정 `MAX_FORMATS = 4`는 자동을 포함한 4개 포맷을 실행하며, 수를 바꾸면 테스트할 포맷 수를 조절할 수 있습니다. `GENERATE_VIDEO = True`에서는 영상까지 생성하며, `False`로 바꾸면 기획까지만 진행합니다. 결과는 `test/results/12_all_formats/<가게 ID>/<실행 시각>/`에 공통 자료와 포맷별 폴더로 저장하며, 각 폴더에서 중간 자료와 GPT 요청·응답, 토큰 사용량과 기획을 확인할 수 있습니다. 포맷 하나가 실패해도 다음 포맷을 진행하며 실패 이유는 해당 폴더의 `오류.txt`에 저장합니다. 업로드와 완료 가게 이력에는 영향을 주지 않습니다.
