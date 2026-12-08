@@ -16,11 +16,10 @@ from marketing.place_history import PlaceHistory
 from marketing.process_log import record_process
 
 PLACE_IDS = [
-    '100144306',
-    '1005068736',
-    '1001453485',
-    '1009016889',
-
+    '10039855',
+    '1001485955',
+    '1009039871',
+    '1001502265',
 ]
 DB_PATH = ROOT / "kakao_places_filtered.db"
 OUTPUT_DIR = ROOT / "test" / "results" / "07_one_place"

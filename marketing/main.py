@@ -261,13 +261,34 @@ def output_text(response):
 
 
 def analyze(client, photos):
-    content = [{"type": "input_text", "text": "사진을 한국어로 분석해 JSON 객체만 반환하세요. 가게_전체_특징은 사진 전체에서 확인되는 가게의 특징을 간결히 요약한 문자열 배열입니다. 사진별_정보는 입력 순서대로 모든 사진마다 파일명(문자열), 설명(문자열), 참조_사용_가능(JSON 불리언)을 가진 객체 배열입니다. 메뉴판, 가격표, 전단, 팸플릿, 안내문 등 글자가 주된 내용이거나 글자가 많이 포함된 사진은 참조_사용_가능을 false로 지정하세요. 그 외의 사진은 true로 지정하세요. 작은 간판이나 라벨이 일부 보이는 정도는 글자가 주된 내용이 아니라면 허용합니다. 사진에 보이지 않는 내용은 추측하지 말고 영상 장면, 구도, 연출이나 스토리를 제안하지 마세요."}]
+    content = [{"type": "input_text", "text": "사진을 한국어로 분석해 JSON 객체만 반환하세요. 가게_전체_특징은 사진 전체에서 확인되는 가게의 특징을 간결히 요약한 문자열 배열입니다. 사진별_정보는 모든 사진마다 사진_번호(1부터 시작하는 정수), 설명(문자열), 참조_사용_가능(JSON 불리언)을 가진 객체 배열입니다. 사진 번호를 빠짐없이 한 번씩 사용하세요. 메뉴판, 가격표, 전단, 팸플릿, 안내문 등 글자가 주된 내용이거나 글자가 많이 포함된 사진은 참조_사용_가능을 false로 지정하세요. 그 외의 사진은 true로 지정하세요. 작은 간판이나 라벨이 일부 보이는 정도는 글자가 주된 내용이 아니라면 허용합니다. 사진에 보이지 않는 내용은 추측하지 말고 영상 장면, 구도, 연출이나 스토리를 제안하지 마세요."}]
     for index, photo in enumerate(photos, 1):
-        content.append({"type": "input_text", "text": f"사진 {index}: {photo.name}"})
+        content.append({"type": "input_text", "text": f"사진 {index}"})
         mime = mimetypes.guess_type(photo.name)[0]
         data = base64.b64encode(photo.read_bytes()).decode("ascii")
         content.append({"type": "input_image", "image_url": f"data:{mime};base64,{data}", "detail": "auto"})
-    return output_text(client.responses.create(model="gpt-6-luna", input=[{"role": "user", "content": content}], text={"format": {"type": "json_object"}}))
+    for attempt in range(3):
+        response = client.responses.create(model="gpt-6-luna", input=[{"role": "user", "content": content}], text={"format": {"type": "json_object"}})
+        try:
+            analysis = json.loads(output_text(response))
+            details = analysis["사진별_정보"]
+            if not isinstance(details, list) or len(details) != len(photos):
+                raise ValueError("사진별 분석 개수가 일치하지 않습니다")
+            numbered = {}
+            for item in details:
+                number = item.get("사진_번호") if isinstance(item, dict) else None
+                if (type(number) is not int or not 1 <= number <= len(photos) or number in numbered
+                        or not isinstance(item.get("설명"), str) or type(item.get("참조_사용_가능")) is not bool):
+                    raise ValueError("사진 번호 또는 분석 결과가 올바르지 않습니다")
+                numbered[number] = item
+            analysis["사진별_정보"] = [{"파일명": photo.name, "설명": numbered[index]["설명"],
+                                  "참조_사용_가능": numbered[index]["참조_사용_가능"]}
+                                 for index, photo in enumerate(photos, 1)]
+            return json.dumps(analysis, ensure_ascii=False, indent=2)
+        except (TypeError, ValueError, KeyError) as exc:
+            if attempt == 2:
+                raise PhotoAnalysisError("세 번의 사진 분석 결과가 올바르지 않습니다") from exc
+            print(f"사진 분석 결과 오류: 다시 시도합니다 ({attempt + 1}/3): {exc}", flush=True)
 
 
 class NoUsableReferencePhotos(ValueError):
@@ -901,7 +922,7 @@ def recorded_client(client, folder, stage, number):
     def create(**kwargs):
         nonlocal attempts
         attempts += 1
-        suffix = f"_{attempts}" if stage in ("plan", "subtitle_check") and attempts > 1 else ""
+        suffix = f"_{attempts}" if stage in ("analysis", "plan", "subtitle_check") and attempts > 1 else ""
         write_json(folder / f"{number}_gpt_{stage}_request{suffix}.json", kwargs)
         response = client.responses.create(**kwargs)
         record_token_usage(folder, stage, response)
