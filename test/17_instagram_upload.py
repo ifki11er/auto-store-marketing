@@ -164,7 +164,7 @@ def main():
     if not RESULT_DIR.is_dir():
         raise FileNotFoundError(f"15번 테스트 결과 폴더가 없습니다: {RESULT_DIR}")
     log = json.loads(LOG_FILE.read_text(encoding="utf-8")) if LOG_FILE.exists() else {}
-    results = {"성공": [], "실패": []}
+    results = {"성공": [], "실패": [], "건너뜀": []}
     folders = [folder for run in sorted(RESULT_DIR.iterdir()) if run.is_dir()
                for folder in sorted(run.iterdir()) if folder.is_dir()]
     if not folders:
@@ -195,6 +195,13 @@ def main():
                                 video.unlink()
                                 print(f"예약 확인된 영상 삭제: {video}", flush=True)
                             else:
+                                filename_match = re.match(r"^(\d{4}-\d{2}-\d{2})_(\d{4})_", video.name)
+                                if not filename_match:
+                                    raise ValueError(f"파일명에서 예약 날짜와 시간을 확인할 수 없습니다: {video.name}")
+                                scheduled = datetime.strptime(" ".join(filename_match.groups()), "%Y-%m-%d %H%M")
+                                if scheduled <= datetime.now():
+                                    results["건너뜀"].append(f"{video}: 예약 시간 지남 ({scheduled:%Y-%m-%d %H:%M})")
+                                    continue
                                 upload_video(page, region, video, entry, log)
                             entry.update({"상태": "완료", "시간": datetime.now().isoformat(timespec="seconds")})
                             entry.pop("오류", None)
